@@ -1,0 +1,265 @@
+#!/bin/bash
+# lj — the lyric-journey workflow from any folder or agent.
+#
+#   lj doctor                                   what this machine has and lacks
+#   lj styles                                   the public looks
+#   lj new DIR --song FILE --lyrics FILE [--title T] [--style S] [--format F] [--world W]
+#   lj restyle DIR --style S [--format F]       switch look/format (re-run check, stills, render)
+#   lj schedule DIR                             schedule.json for lj_sync_gate.py (reel = song time)
+#   lj imagine-plan DIR [--count N]             Imagine shot list for this style + format (no calls made)
+#   lj align DIR [--response FILE]              timing from ElevenLabs forced alignment
+#   lj fix DIR                                  re-apply alignment/corrections.json
+#   lj timing-check DIR [--final]               timing.json against the sheet and song
+#   lj earcheck DIR [PROMPTS.json]              the ear-check cut
+#   lj check DIR                                legibility of every word at its onset
+#   lj stills DIR [TIMES]                       PNG stills (default: one per place)
+#   lj render DIR [--final]                     the MP4 (--final: 40 Mb/s for the grain)
+#   lj light DIR [MP4]                          short-side-720 CRF 26 copy that plays in chat
+#   lj verify DIR [MP4]                         decode, sync against the master, SHA
+#   lj play DIR                                 serve the live page
+#   lj selftest                                 a synthetic song through every step (0 credits)
+#
+# Python: $LJ_PYTHON, then python3, the first with numpy and soundfile.
+# Node: $LJ_NODE or node. Playwright (vendored) and Chrome: see template/journey/pw.mjs.
+# Styles: journey (3D), kinetic, neon, minimal, zine, dreamy, chromo, phosphor, plate, paper.
+# Formats: vertical 9:16 (default, 1080x1920), portrait 4:5 (1080x1350), square 1:1 (1080x1080),
+#          classic 3:4 (1080x1440), widescreen 16:9 (1920x1080).
+# Journey worlds (--world, or --preset for back-compat): plain, sea, night, sky.
+set -euo pipefail
+here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+skill="$(dirname "$here")"
+node="${LJ_NODE:-node}"
+
+pick_python() {
+  local py
+  for py in "${LJ_PYTHON:-}" /usr/bin/python3 python3; do
+    [ -n "$py" ] && command -v "$py" >/dev/null 2>&1 || continue
+    "$py" -c 'import numpy, soundfile' 2>/dev/null && { echo "$py"; return 0; }
+  done
+  return 1
+}
+py_any() { for py in "${LJ_PYTHON:-}" /usr/bin/python3 python3; do [ -n "$py" ] && command -v "$py" >/dev/null 2>&1 && { echo "$py"; return 0; }; done; return 1; }
+die() { echo "lj: $*" >&2; exit 1; }
+
+STYLES_JSON="$skill/template/journey/styles.json"
+norm_style() { "$(py_any)" - "$STYLES_JSON" "${1:-journey}" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); k = sys.argv[2].lower()
+if k in d["styles"]: print(k); sys.exit(0)
+for n, v in d["styles"].items():
+    if k in (v.get("alias") or []): print(n); sys.exit(0)
+sys.exit(1)
+PY
+}
+norm_format() { "$(py_any)" - "$STYLES_JSON" "${1:-vertical}" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); k = sys.argv[2].lower()
+k = d["format_aliases"].get(k, k)
+if k in d["formats"]: print(k); sys.exit(0)
+sys.exit(1)
+PY
+}
+# which page renders this project: journey (3D) or stage (every other style)
+renderer() { "$(py_any)" - "$STYLES_JSON" "$1/journey/preset.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); p = json.load(open(sys.argv[2]))
+print(d["styles"].get(p.get("style", "journey"), {}).get("renderer", "journey"))
+PY
+}
+write_preset() { # dir style format world — one preset, read by both pages
+  STYLE="$2" FORMAT="$3" WORLD="${4:-}" "$(py_any)" - "$1" <<'PY'
+import json, os, sys
+doc = {"style": os.environ["STYLE"], "format": os.environ["FORMAT"]}
+if os.environ.get("WORLD"): doc["world"] = doc["preset"] = os.environ["WORLD"]
+else: doc["preset"] = os.environ["STYLE"]
+for page in ("journey", "stage"):
+    p = os.path.join(sys.argv[1], page)
+    if os.path.isdir(p): json.dump(doc, open(os.path.join(p, "preset.json"), "w"), indent=1)
+PY
+}
+project() { [ -n "${1:-}" ] || die "name the project folder"; [ -d "$1" ] || die "no project at $1"; (cd "$1" && pwd); }
+slug() { basename "$1"; }
+
+cmd="${1:-help}"; shift || true
+case "$cmd" in
+  doctor)
+    fail=0; warn=0; n=0
+    say() { n=$((n+1)); printf '  %-12s %s\n' "$1" "$2"; }
+    bad() { say "$1" "$2"; fail=$((fail+1)); }
+    if command -v "$node" >/dev/null; then v="$("$node" -p 'process.versions.node')"; say node "$v"; [ "${v%%.*}" -ge 18 ] || bad node 'NEED node 18 or newer'; else bad node MISSING; fi
+    if pw="$("$node" --input-type=module -e "const m = await import('$skill/template/journey/pw.mjs'); const p = await m.loadPlaywright(); console.log(p.from + ' | chrome: ' + (m.chromePath() || 'MISSING') + ' | gpu: ' + m.hasGpu());" 2>&1)"; then
+      say playwright "$pw"
+    else
+      bad playwright "MISSING — set LJ_PLAYWRIGHT or use the vendored engine copy ($(echo "$pw" | tail -1))"
+    fi
+    if echo "$pw" | grep -q 'chrome: MISSING'; then bad chrome 'no Chrome binary (set LJ_CHROME or install the pinned Chrome for Testing)'; fi
+    if command -v ffmpeg >/dev/null; then
+      conf="$(ffmpeg -hide_banner -buildconf 2>/dev/null)"
+      have=""
+      for f in libass libx264; do
+        if echo "$conf" | grep -q "enable-$f"; then have="$have $f"; else have="$have NO-$f"; bad ffmpeg "missing $f"; fi
+      done
+      say ffmpeg "$(ffmpeg -version | head -1 | awk '{print $3}') ·$have"
+    else bad ffmpeg MISSING; fi
+    if command -v ffprobe >/dev/null; then say ffprobe ok; else bad ffprobe MISSING; fi
+    if py="$(pick_python)"; then say python "$py ($("$py" -c 'import sys, numpy, soundfile; print(sys.version.split()[0], "numpy", numpy.__version__, "soundfile", soundfile.__version__)'))"
+    else bad python "no python3 with numpy and soundfile: $(py_any || echo none) -m pip install -r requirements.txt"; fi
+    fontroot="$skill/template/journey/fonts"
+    missing=""
+    for rel in \
+      "Bodoni Moda/BodoniModa-VariableFont_opsz,wght.ttf" \
+      "Bodoni Moda/BodoniModa-Italic-VariableFont_opsz,wght.ttf" \
+      "Anton/Anton-Regular.ttf" \
+      "Inter/Inter-VariableFont_opsz,wght.ttf" \
+      "Inter/Inter-Italic-VariableFont_opsz,wght.ttf" \
+      "Orbitron/Orbitron-VariableFont_wght.ttf" \
+      "Special Elite/SpecialElite-Regular.ttf" \
+      "Permanent Marker/PermanentMarker-Regular.ttf" \
+      "Cormorant Garamond/CormorantGaramond-VariableFont_wght.ttf" \
+      "Cormorant Garamond/CormorantGaramond-Italic-VariableFont_wght.ttf" \
+      "OFL-1.1.txt"
+    do
+      [ -f "$fontroot/$rel" ] || missing="$missing $rel"
+    done
+    if [ -z "$missing" ]; then say fonts "OFL families bundled (Bodoni Moda, Anton, Inter, Orbitron, Special Elite, Permanent Marker, Cormorant Garamond)"
+    else bad fonts "missing under template/journey/fonts:$missing"; fi
+    # stage styles: every @font-face url in stage.css must be bundled
+    smiss=""; sn=0
+    while IFS= read -r rel; do sn=$((sn+1)); [ -f "$skill/template/stage/$rel" ] || smiss="$smiss $rel"; done < <(grep -o 'url("[^"]*")' "$skill/template/stage/stage.css" | sed 's/^url("//; s/")$//')
+    [ -f "$skill/template/stage/fonts/OFL-1.1.txt" ] || smiss="$smiss fonts/OFL-1.1.txt"
+    if [ -z "$smiss" ] && [ "$sn" -gt 0 ]; then say stage-fonts "$sn OFL font files for the stage styles bundled"
+    else bad stage-fonts "missing under template/stage:$smiss"; fi
+    if [ -e /dev/dri/renderD128 ] || [ -e /dev/dri/card0 ] || [ -d /dev/dri ]; then say gpu 'present (/dev/dri) — renders will use it'
+    else say gpu 'not found — SwiftShader (software, slower)'; fi
+    if [ -n "${ELEVENLABS_API_KEY:-}" ]; then say elevenlabs 'ELEVENLABS_API_KEY is set (auth header xi-api-key; upload only a song the user has rights to)'
+    else say elevenlabs 'ELEVENLABS_API_KEY not set; lj align needs --response, or the key, to run'; fi
+    say engine "$skill (lyric-journey-engine 0.2.0-rc1)"
+    if [ "$fail" -eq 0 ]; then echo "doctor: $n checks, 0 fail, $warn warn"; else echo "doctor: $n checks, $fail fail, $warn warn"; exit 1; fi
+    ;;
+  styles)
+    "$(py_any)" - "$skill/template/journey/styles.json" <<'PYS'
+import json, sys
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+print("styles (pick by name):")
+for k, v in d["styles"].items():
+    alias = "  (alias: %s)" % ", ".join(v["alias"]) if v.get("alias") else ""
+    print("  %-10s %s%s" % (k, v["description"], alias))
+print("formats:")
+for k, hw in d["formats"].items():
+    mark = "  (default)" if k == d.get("default_format") else ""
+    print("  %-10s %sx%s%s" % (k, hw[0], hw[1], mark))
+print("journey worlds: " + ", ".join(d["styles"]["journey"].get("worlds") or []))
+PYS
+    ;;
+  new)
+    dir="${1:-}"; shift || true; [ -n "$dir" ] || die "usage: lj new DIR --song FILE --lyrics FILE [--title T] [--style S] [--format vertical|portrait|square|classic|widescreen|9:16|4:5|1:1|3:4|16:9] [--world plain|sea|night|sky]"
+    song=""; lyr=""; title=""; style=""; format="vertical"; world=""; preset=""
+    while [ $# -gt 0 ]; do case "$1" in
+      --song) song="$2"; shift 2;; --lyrics) lyr="$2"; shift 2;; --title) title="$2"; shift 2;;
+      --style) style="$2"; shift 2;; --format) format="$2"; shift 2;; --world) world="$2"; shift 2;; --preset) preset="$2"; shift 2;;
+      *) die "unknown option $1";; esac; done
+    [ -f "$song" ] || die "no song at '$song'"; [ -f "$lyr" ] || die "no lyric sheet at '$lyr'"
+    format="$(norm_format "$format")" || die "unknown format (vertical 9:16, portrait 4:5, square 1:1, classic 3:4, widescreen 16:9)"
+    if [ -n "$preset" ]; then
+      case "$preset" in
+        journey|kinetic|neon|minimal|zine|dreamy|grunge|chromo|phosphor|plate|paper) [ -z "$style" ] && style="$preset";;
+        plain|sea|night|sky|dusk-plain|open-sea|night-ridge|high-sky) [ -z "$style" ] && style=journey; [ -z "$world" ] && world="$preset";;
+        *) die "unknown --preset '$preset' (a style or a journey world)";;
+      esac
+    fi
+    [ -n "$style" ] || style=journey
+    style="$(norm_style "$style")" || die "unknown style (lj styles)"
+    if [ "$style" = journey ]; then
+      [ -n "$world" ] || world=plain
+      case "$world" in plain|sea|night|sky|dusk-plain|open-sea|night-ridge|high-sky) ;; *) die "unknown world '$world' (plain, sea, night, sky)";; esac
+    else
+      world=""
+    fi
+    if [ -e "$dir" ] && [ -n "$(ls -A "$dir" 2>/dev/null)" ]; then die "$dir exists and is not empty"; fi
+    py="$(pick_python)" || die "no python3 with numpy and soundfile (lj doctor)"
+    [ -n "$title" ] || { title="$(basename "$song")"; title="${title%.*}"; }
+    mkdir -p "$dir/assets" "$dir/alignment"; dir="$(cd "$dir" && pwd)"
+    case "$(echo "${song##*.}" | tr '[:upper:]' '[:lower:]')" in
+      wav) cp "$song" "$dir/assets/song.wav"; how=copied;;
+      *) ffmpeg -hide_banner -loglevel error -y -i "$song" -vn -c:a pcm_s24le "$dir/assets/song.wav"; how="decoded to 24-bit WAV";;
+    esac
+    cp "$lyr" "$dir/lyrics.txt"
+    (cd "$dir" && "$py" "$here/analyze_bands.py" assets/song.wav assets/drive.json)
+    cp -R "$skill/template/journey" "$dir/journey"
+    cp -R "$skill/template/stage" "$dir/stage"
+    for page in "$dir/journey/index.html" "$dir/stage/index.html"; do TITLE="$title" "$py" - "$page" <<'PYT'
+import html, os, sys
+p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+open(p, 'w', encoding='utf-8').write(s.replace('{{TITLE}}', html.escape(os.environ['TITLE'])))
+PYT
+    done
+    write_preset "$dir" "$style" "$format" "$world"
+    [ -f "$dir/assets.json" ] || printf '{ "schema": "arkhe.lyric_journey.assets/v1", "assets": [] }\n' > "$dir/assets.json"
+    TITLE="$title" SONG="$song" LYR="$lyr" HOW="$how" SKILL="$skill" STYLE="$style" FORMAT="$format" WORLD="$world" "$py" - "$dir" <<'PYJ'
+import datetime, hashlib, json, os, sys
+d = sys.argv[1]
+def sha(p):
+    h = hashlib.sha256(); f = open(p, 'rb')
+    for b in iter(lambda: f.read(1 << 20), b''): h.update(b)
+    return h.hexdigest()
+json.dump({
+  'title': os.environ['TITLE'],
+  'created_utc': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+  'style': os.environ['STYLE'],
+  'format': os.environ['FORMAT'],
+  'world': os.environ.get('WORLD') or None,
+  'song': {'source': os.path.abspath(os.environ['SONG']), 'source_sha256': sha(os.environ['SONG']), 'how': os.environ['HOW'], 'wav_sha256': sha(os.path.join(d, 'assets/song.wav'))},
+  'lyrics': {'source': os.path.abspath(os.environ['LYR']), 'sha256': sha(os.path.join(d, 'lyrics.txt'))},
+  'engine': {'name': 'lyric-journey-engine', 'version': '0.2.0-rc1'},
+}, open(os.path.join(d, 'project.json'), 'w'), indent=1, ensure_ascii=False)
+PYJ
+    echo "lj: new project $dir (song $how; sheet copied untouched; style $style format $format${world:+ world $world})"
+    echo "next: lj align $dir   then   lj timing-check $dir   then   lj earcheck $dir"
+    ;;
+  restyle)
+    d="$(project "${1:-}")"; shift; style=""; format=""; world=""
+    while [ $# -gt 0 ]; do case "$1" in --style) style="$2"; shift 2;; --format) format="$2"; shift 2;; --world) world="$2"; shift 2;; *) die "unknown option $1";; esac; done
+    cur="$("$(py_any)" -c 'import json,sys; p=json.load(open(sys.argv[1])); print(p.get("style","journey"), p.get("format","vertical"))' "$d/journey/preset.json")"
+    style="$(norm_style "${style:-${cur% *}}")" || die "unknown style (lj styles)"
+    format="$(norm_format "${format:-${cur#* }}")" || die "unknown format"
+    [ "$style" = journey ] && world="${world:-plain}" || world=""
+    [ -d "$d/stage" ] || cp -R "$skill/template/stage" "$d/stage"
+    write_preset "$d" "$style" "$format" "$world"
+    echo "lj: $d is now style $style format $format${world:+ world $world} (renderer $(renderer "$d")); re-run check, stills, render" ;;
+  schedule) d="$(project "${1:-}")"; shift; exec "$(py_any)" "$here/schedule.py" "$d" "$@" ;;
+  imagine-plan) d="$(project "${1:-}")"; shift; exec "$(py_any)" "$here/imagine_plan.py" "$d" "$skill" "$@" ;;
+  align)  d="$(project "${1:-}")"; shift; exec "$(py_any)" "$here/align_elevenlabs.py" "$d" "$@" ;;
+  fix)    d="$(project "${1:-}")"; exec "$(py_any)" "$here/apply_corrections.py" "$d" ;;
+  timing-check) d="$(project "${1:-}")"; shift; exec "$(py_any)" "$here/timing_check.py" "$d" "$@" ;;
+  earcheck)
+    d="$(project "${1:-}")"; prompts="${2:-}"
+    [ -z "$prompts" ] && [ -f "$d/alignment/earcheck_prompts.json" ] && prompts="$d/alignment/earcheck_prompts.json"
+    exec "$(py_any)" "$here/earcheck.py" "$d/timing.json" "$d/assets/song.wav" "$d/$(slug "$d")-timing-check.mp4" ${prompts:+"$prompts"} ;;
+  check)  d="$(project "${1:-}")"; shift; r="$(renderer "$d")"; cd "$d/$r" && exec "$node" "check_$r.mjs" "$@" ;;
+  stills)
+    d="$(project "${1:-}")"; r="$(renderer "$d")"; cd "$d/$r"
+    if [ -n "${2:-}" ]; then TIMES="$2" OUT="${OUT:-$d/$r/stills}" exec "$node" "stills_$r.mjs"; else OUT="${OUT:-$d/$r/stills}" exec "$node" "stills_$r.mjs"; fi ;;
+  render)
+    d="$(project "${1:-}")"; [ "${2:-}" = --final ] && export BITRATE="${BITRATE:-40M}"
+    r="$(renderer "$d")"; cd "$d/$r" && exec "$node" "render_$r.mjs" ;;
+  light)
+    d="$(project "${1:-}")"; src="${2:-$d/$(slug "$d")-journey.mp4}"
+    [ -f "$src" ] || die "no master at $src"
+    out="${src%.mp4}_light.mp4"
+    wh="$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0:s=x "$src")"
+    w="${wh%x*}"; h="${wh#*x}"
+    if [ "$w" -eq "$h" ]; then vf="scale=720:720"
+    elif [ "$h" -gt "$w" ]; then vf="scale=720:-2"
+    else vf="scale=-2:720"; fi
+    ffmpeg -hide_banner -loglevel error -y -i "$src" -vf "$vf" -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart "$out"
+    echo "lj: light copy $out ($vf)"
+    ;;
+  verify) d="$(project "${1:-}")"; shift; py="$(pick_python)" || die "no python3 with numpy and soundfile"; exec "$py" "$here/verify_render.py" "$d" "$@" ;;
+  play)
+    d="$(project "${1:-}")"; port="${PORT:-8765}"
+    echo "lj: http://localhost:$port/$(renderer "$d")/index.html   (ctrl-c stops it)"
+    cd "$d" && exec "$(py_any)" -m http.server "$port" --bind 127.0.0.1 ;;
+  selftest) py="$(pick_python)" || die "no python3 with numpy and soundfile (lj doctor)"; exec "$py" "$here/selftest.py" "$@" ;;
+  help|-h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) die "unknown command '$cmd' (lj help)" ;;
+esac

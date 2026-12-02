@@ -1,0 +1,26 @@
+{
+ "styles": {
+  "journey": {"name": "Journey", "renderer": "journey", "description": "Cinematic 3D camera journey through one impossible world: Bodoni Moda, dusk worlds, analogue grit (house look).", "font": "Bodoni Moda", "grit": 2, "worlds": ["plain", "sea", "night", "sky"]},
+  "kinetic": {"name": "Kinetic", "renderer": "stage", "description": "Swiss-punk poster: one huge Anton word slams per beat on hard colour fields, outline echo stack, diagonal wipes.", "font": "Anton"},
+  "neon": {"name": "Neon", "renderer": "stage", "description": "Neon sign on a wet brick wall at night: tube lettering that buzzes on word by word, glow, rain and a puddle reflection.", "font": "Unbounded"},
+  "minimal": {"name": "Minimal", "renderer": "stage", "description": "Editorial spread: Inter line on a hairline grid, the line's hero word set huge in Instrument Serif italic, one vermilion accent.", "font": "Inter"},
+  "zine": {"name": "Zine", "renderer": "stage", "description": "Xerox cut-and-paste: ransom-note word chips in mixed type, tape, halftone, toner speckle, marker scribbles.", "font": "Special Elite", "alias": ["grunge"]},
+  "dreamy": {"name": "Dreamy", "renderer": "stage", "description": "Soft-focus film: pastel sky drift, bokeh, light leaks, Cormorant italic words that resolve from blur.", "font": "Cormorant Garamond"},
+  "chromo": {"name": "Chromo CRT", "renderer": "stage", "description": "Chromostereopsis CRT: red dot-cell masses over a sparse blue dot field on black, white VT323 typed lyrics, pure-primary quantise, barrel, hard scanlines.", "font": "VT323", "alias": ["crt", "chromostereopsis"]},
+  "phosphor": {"name": "Phosphor", "renderer": "stage", "description": "80s green-phosphor terminal: ASCII field, wireframe globe, typewriter lyrics with amber lock-on, halation and analogue tears.", "font": "VT323", "alias": ["ascii", "retro-ascii"]},
+  "plate": {"name": "Plate HUD", "renderer": "stage", "description": "Physics Now look: one photo or Imagine still is the hero plate, camera moves over it, white HUD brackets lock on and carry the lyric with live readouts.", "font": "IBM Plex Sans Condensed", "alias": ["physics", "physics-now"]},
+  "paper": {"name": "Paper", "renderer": "stage", "description": "Tactile paper diorama: layered cut-paper hills with real shadows and parallax, Fraunces lyrics on paper strips that unfold on the word.", "font": "Fraunces", "alias": ["tactile"]}
+ },
+ "formats": {
+  "vertical": [1080, 1920],
+  "portrait": [1080, 1350],
+  "square": [1080, 1080],
+  "classic": [1080, 1440],
+  "widescreen": [1920, 1080]
+ },
+ "format_aliases": {"9:16": "vertical", "4:5": "portrait", "1:1": "square", "3:4": "classic", "16:9": "widescreen"},
+ "imagine_aspect": {"vertical": "9:16", "portrait": "3:4", "square": "1:1", "classic": "3:4", "widescreen": "16:9"},
+ "default_style": "journey",
+ "default_format": "vertical",
+ "default_world": "plain"
+}

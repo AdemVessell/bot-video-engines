@@ -1,0 +1,26 @@
+{
+  "name": "lyric-journey-engine",
+  "version": "0.2.0-rc1",
+  "install_dir": "~/lj-engine/0.2.0-rc1",
+  "release_tag": "lj-0.2.0-rc1",
+  "release_base": "https://github.com/AdemVessell/bot-video-engines/releases/download/lj-0.2.0-rc1",
+  "archive": {
+    "name": "lyric-journey-engine-0.2.0-rc1.tar.gz",
+    "sha256": "cc2074f593c489bfaea2732732838f64af311d7695c7a46ceb5b5d52fe5852aa",
+    "bytes": 8316442,
+    "members": 708
+  },
+  "playwright_core": {
+    "version": "1.59.1",
+    "tree_sha256": "2b4b3f387e9f81ee671668637f2023cf24287186e2a45cbcdd5239f9d1673d3a",
+    "bytes": 10467463,
+    "files": 466
+  },
+  "chrome_for_testing": {
+    "version": "157.0.8103.78",
+    "platform": "linux64",
+    "url": "https://storage.googleapis.com/chrome-for-testing-public/157.0.8103.78/linux64/chrome-linux64.zip",
+    "sha256": "9223832977a13db3646201b1341c1f9cf08afa3ceae92540116d7b0c062364fb",
+    "bytes": 203266906
+  }
+}

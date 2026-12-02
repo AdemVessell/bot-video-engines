@@ -1,0 +1,28 @@
+/* Bundled OFL-1.1 families only (FONTS.md). font-display: block so capture waits for them. */
+@font-face { font-family: Anton; src: url("./fonts/Anton/Anton-Regular.ttf"); font-display: block; }
+@font-face { font-family: "Archivo Black"; src: url("./fonts/Archivo Black/ArchivoBlack-Regular.ttf"); font-display: block; }
+@font-face { font-family: Inter; src: url("./fonts/Inter/Inter-VariableFont_opsz,wght.ttf"); font-weight: 100 900; font-display: block; }
+@font-face { font-family: "Instrument Serif"; src: url("./fonts/Instrument Serif/InstrumentSerif-Regular.ttf"); font-display: block; }
+@font-face { font-family: "Instrument Serif"; src: url("./fonts/Instrument Serif/InstrumentSerif-Italic.ttf"); font-style: italic; font-display: block; }
+@font-face { font-family: Unbounded; src: url("./fonts/Unbounded/Unbounded-VariableFont_wght.ttf"); font-weight: 200 900; font-display: block; }
+@font-face { font-family: "Special Elite"; src: url("./fonts/Special Elite/SpecialElite-Regular.ttf"); font-display: block; }
+@font-face { font-family: "Permanent Marker"; src: url("./fonts/Permanent Marker/PermanentMarker-Regular.ttf"); font-display: block; }
+@font-face { font-family: "Playfair Display"; src: url("./fonts/Playfair Display/PlayfairDisplay-VariableFont_wght.ttf"); font-weight: 400 900; font-display: block; }
+@font-face { font-family: "Playfair Display"; src: url("./fonts/Playfair Display/PlayfairDisplay-Italic-VariableFont_wght.ttf"); font-weight: 400 900; font-style: italic; font-display: block; }
+@font-face { font-family: "Cormorant Garamond"; src: url("./fonts/Cormorant Garamond/CormorantGaramond-VariableFont_wght.ttf"); font-weight: 300 700; font-display: block; }
+@font-face { font-family: "Cormorant Garamond"; src: url("./fonts/Cormorant Garamond/CormorantGaramond-Italic-VariableFont_wght.ttf"); font-weight: 300 700; font-style: italic; font-display: block; }
+@font-face { font-family: Fraunces; src: url("./fonts/Fraunces/Fraunces-VariableFont_SOFT,WONK,opsz,wght.ttf"); font-weight: 100 900; font-display: block; }
+@font-face { font-family: Fraunces; src: url("./fonts/Fraunces/Fraunces-Italic-VariableFont_SOFT,WONK,opsz,wght.ttf"); font-weight: 100 900; font-style: italic; font-display: block; }
+@font-face { font-family: VT323; src: url("./fonts/VT323/VT323-Regular.ttf"); font-display: block; }
+@font-face { font-family: "Space Mono"; src: url("./fonts/Space Mono/SpaceMono-Regular.ttf"); font-display: block; }
+@font-face { font-family: "Space Mono"; src: url("./fonts/Space Mono/SpaceMono-Bold.ttf"); font-weight: 700; font-display: block; }
+@font-face { font-family: "IBM Plex Mono"; src: url("./fonts/IBM Plex Mono/IBMPlexMono-Regular.ttf"); font-display: block; }
+@font-face { font-family: "IBM Plex Mono"; src: url("./fonts/IBM Plex Mono/IBMPlexMono-Medium.ttf"); font-weight: 500; font-display: block; }
+@font-face { font-family: "IBM Plex Sans Condensed"; src: url("./fonts/IBM Plex Sans Condensed/IBMPlexSansCondensed-Regular.ttf"); font-display: block; }
+@font-face { font-family: "IBM Plex Sans Condensed"; src: url("./fonts/IBM Plex Sans Condensed/IBMPlexSansCondensed-Medium.ttf"); font-weight: 500; font-display: block; }
+@font-face { font-family: "IBM Plex Sans Condensed"; src: url("./fonts/IBM Plex Sans Condensed/IBMPlexSansCondensed-SemiBold.ttf"); font-weight: 600; font-display: block; }
+html, body { margin: 0; background: #000; overflow: hidden; }
+#screen { position: relative; width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; }
+#stage { max-width: 100%; max-height: 100%; display: block; }
+#loading { position: absolute; color: #888; font: 14px ui-monospace, monospace; }
+.hidden { display: none; }

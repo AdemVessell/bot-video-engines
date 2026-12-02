@@ -1,0 +1,10 @@
+# Python packages for song analysis and the render check.
+# numpy 2.0+ (2.0.2 was the original pin on macOS Python 3.9; 2.5.x is fine on 3.12/3.13).
+numpy>=1.24
+soundfile>=0.12
+Pillow>=10   # toolkit: lj_preview.py, compositor template
+# Outside Python the engine needs (the doctor checks each):
+#   Node 18 or newer, and the vendored playwright-core 1.59.1;
+#   Google Chrome or the pinned Chrome for Testing (see PINS.json);
+#   ffmpeg and ffprobe with libass and libx264;
+#   the bundled Bodoni Moda font (OFL, roman + italic) under template/journey/fonts.
