@@ -35,6 +35,36 @@
       "sha256": "873d063ffe1f69657b219721ef705fa9a76f0ee78916ed0a36492d18915f0a3b",
       "url": "https://github.com/AdemVessell/bot-video-engines/releases/download/rc1/viz-explainer-starter-v1.tar.gz",
       "release": "rc1"
+    },
+    {
+      "name": "lyric-journey-engine-0.2.0-rc1.tar.gz",
+      "release": "lj-0.2.0-rc1",
+      "prerelease": true,
+      "immutable": true,
+      "bytes": 8316442,
+      "sha256": "cc2074f593c489bfaea2732732838f64af311d7695c7a46ceb5b5d52fe5852aa",
+      "url": "https://github.com/AdemVessell/bot-video-engines/releases/download/lj-0.2.0-rc1/lyric-journey-engine-0.2.0-rc1.tar.gz",
+      "source_commit": "486d9911e9f8802ec656d47174ed7bd2a4a8e4db"
+    },
+    {
+      "name": "MANIFEST.json",
+      "release": "lj-0.2.0-rc1",
+      "prerelease": true,
+      "immutable": true,
+      "bytes": 106626,
+      "sha256": "e46d64a8ab237163c34af8f40d3c1416326c04d5b115c2179e953d4e2e71fda0",
+      "url": "https://github.com/AdemVessell/bot-video-engines/releases/download/lj-0.2.0-rc1/MANIFEST.json",
+      "source_commit": "486d9911e9f8802ec656d47174ed7bd2a4a8e4db"
+    },
+    {
+      "name": "SHA256SUMS.TXT",
+      "release": "lj-0.2.0-rc1",
+      "prerelease": true,
+      "immutable": true,
+      "bytes": 184,
+      "sha256": "1236ea1823d3408f7ee24b81558d5e171a88dcff4f4fdeeb23e4e5292710acd3",
+      "url": "https://github.com/AdemVessell/bot-video-engines/releases/download/lj-0.2.0-rc1/SHA256SUMS.TXT",
+      "source_commit": "486d9911e9f8802ec656d47174ed7bd2a4a8e4db"
     }
   ],
   "superseded": [
@@ -60,5 +90,6 @@
       "release": "rc1"
     }
   ],
-  "superseded_note": "rc1 talking-head assets are superseded by rc2 and must not be pinned. rc1 is not immutable."
+  "superseded_note": "rc1 talking-head assets are superseded by rc2 and must not be pinned. rc1 is not immutable.",
+  "lj_note": "lyric-journey-engine 0.2.0-rc1 is a pre-release in lj-0.2.0-rc1, immutable, verified by public download re-hash against the GitHub asset digest. Source commit 486d9911e9f8802ec656d47174ed7bd2a4a8e4db. lj-0.1.0-rc1 is superseded and not immutable; do not pin it."
 }
